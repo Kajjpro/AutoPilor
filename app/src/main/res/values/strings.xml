@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AutoPilot</string>
+    <string name="practice_title">AutoPilot practice</string>
+    <string name="accessibility_summary">Taps, swipes and reads the screen for workflows you start</string>
+    <string name="accessibility_description">AutoPilot uses this service to find buttons and text on the screen and to tap, swipe or type for you.\n\nIt acts only while a workflow you started is running. You can stop it at any time with the floating Stop button, the notification, or the Volume down key.\n\nWhat it reads stays on this device.</string>
+</resources>
