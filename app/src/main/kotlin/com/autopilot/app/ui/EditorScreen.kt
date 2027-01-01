@@ -165,7 +165,7 @@ private fun StepList(
     val app = LocalContext.current.autoPilot
     val status by app.runner.status.collectAsStateWithLifecycle()
     var addTo by remember { mutableStateOf<Slot?>(null) }
-    var settingsOpen by rememberSaveable { mutableStateOf(w.steps.isEmpty()) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
     val rows = remember(w.steps) { WorkflowTree.rows(w.steps) }
     val issues = remember(w) { WorkflowValidator.validate(w, app.templates::exists) }
     val badSteps = issues.mapNotNull { it.stepId }.toSet()
@@ -261,7 +261,12 @@ private fun StepCard(row: EditorRow.StepRow, problem: Boolean, running: Boolean,
 private fun RunSettings(w: Workflow, edit: ((Workflow) -> Workflow) -> Unit, open: Boolean, onToggle: () -> Unit) {
     var choosingApp by remember { mutableStateOf(false) }
     Panel {
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
+        DraftField(w.name, { v -> edit { it.copy(name = v) } }, "Name")
+        OutlinedButton(onClick = { choosingApp = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            Text(if (w.targetPackage == null) "Choose the app to automate" else "App: ${w.targetLabel.ifBlank { w.targetPackage.orEmpty() }}")
+        }
+        if (w.targetPackage == null) Hint("With an app chosen, AutoPilot opens it first and returns to it if something else takes over.", Modifier.padding(top = 4.dp))
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 SectionTitle("Run settings")
                 Hint("${summary(w)}, ${(w.minConfidence * 100).roundToInt()}% confidence")
@@ -270,12 +275,7 @@ private fun RunSettings(w: Workflow, edit: ((Workflow) -> Workflow) -> Unit, ope
         }
         AnimatedVisibility(open) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                DraftField(w.name, { v -> edit { it.copy(name = v) } }, "Name")
                 DraftField(w.description, { v -> edit { it.copy(description = v) } }, "Description (optional)", singleLine = false)
-                OutlinedButton(onClick = { choosingApp = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (w.targetPackage == null) "Choose the app to automate" else "App: ${w.targetLabel.ifBlank { w.targetPackage.orEmpty() }}")
-                }
-                Hint("With an app chosen, AutoPilot opens it first and returns to it if something else takes over.")
                 NumberField(w.repeatCount.toLong(), { v -> edit { it.copy(repeatCount = v.toInt()) } }, "Number of passes", 0L..100_000L, Modifier.fillMaxWidth(), "0 repeats until you stop it")
                 NumberField(w.delayBetweenRunsMs, { v -> edit { it.copy(delayBetweenRunsMs = v) } }, "Wait between passes, ms", 0L..3_600_000L, Modifier.fillMaxWidth())
                 NumberField(w.maxRuntimeMinutes.toLong(), { v -> edit { it.copy(maxRuntimeMinutes = v.toInt()) } }, "Time limit, minutes", 1L..1_440L, Modifier.fillMaxWidth())
