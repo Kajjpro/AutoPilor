@@ -27,6 +27,13 @@ class ModelTest {
         assertEquals(w, WorkflowJson.decode(WorkflowJson.encode(w)))
     }
 
+    @Test fun `opens workflows saved by version 1_0`() {
+        val old = """{"id":"x","name":"Old","steps":[{"id":"s","action":{"type":"tap","target":{"type":"image","templateId":"t","templateName":"Image","occurrence":0,"region":null,"minConfidence":null}}}],"repeatCount":0}"""
+        val w = WorkflowJson.decode(old)
+        assertEquals(0L, w.stepDelayMs)
+        assertFalse(((w.steps[0].action as Action.Tap).target as Selector.Image).anyBackground)
+    }
+
     @Test(expected = IllegalArgumentException::class) fun `rejects junk`() { WorkflowJson.decode("{\"steps\": 4}") }
 
     @Test fun `tree edits reach nested steps`() {

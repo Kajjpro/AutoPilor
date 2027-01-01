@@ -3,6 +3,7 @@ package com.autopilot.app
 import android.app.Instrumentation
 import android.app.UiAutomation
 import android.content.Intent
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import com.autopilot.app.platform.AutoPilotAccessibilityService
 import com.autopilot.core.detect.UiNode
@@ -61,6 +62,21 @@ class Device(private val instrumentation: Instrumentation) {
         delay(800)
     }
 
+    /** Presses a button on AutoPilot's floating strip with a real touch. [waitFor] leaves that strip out on purpose. */
+    suspend fun press(label: String) {
+        val b = Rect()
+        withTimeout(15_000) {
+            while (b.isEmpty) {
+                AutoPilotAccessibilityService.instance.value?.windows?.forEach { w ->
+                    w.root?.findAccessibilityNodeInfosByText(label)?.firstOrNull { it.text?.toString() == label }?.getBoundsInScreen(b)
+                }
+                delay(200)
+            }
+        }
+        shell("input tap ${b.centerX()} ${b.centerY()}")
+        delay(800)
+    }
+
     fun screenshot(name: String) {
         shell("mkdir -p /sdcard/autopilot-shots")
         shell("screencap -p /sdcard/autopilot-shots/$name.png")
@@ -72,7 +88,7 @@ class Device(private val instrumentation: Instrumentation) {
         app.runner.start(w)
         withTimeout(10_000) { app.runner.status.first { it.workflowId == w.id && it.state.isActive } }
         during()
-        return withTimeout(90_000) { app.runner.status.first { !it.state.isActive } }
+        return withTimeout(150_000) { app.runner.status.first { !it.state.isActive } }
     }
 }
 

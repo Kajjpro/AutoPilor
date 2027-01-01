@@ -5,8 +5,14 @@ import com.autopilot.core.model.RelRect
 import com.autopilot.core.model.Selector
 import com.autopilot.core.model.TextMatch
 
-/** [found] is null when nothing reached the threshold; [best] then says how close the nearest candidate came. */
-data class LocateResult(val found: Detection?, val best: Float)
+/**
+ * [found] is null when nothing reached the threshold; [best] then says how close the nearest candidate came.
+ * [matches] holds everything that did reach it; [choices] are the ones an occurrence number counts, in that order.
+ */
+data class LocateResult(
+    val found: Detection?, val best: Float,
+    val matches: List<Detection> = listOfNotNull(found), val choices: List<Detection> = matches,
+)
 
 /**
  * Finds targets in a snapshot. The accessibility tree is tried first because it is exact and cheap;
@@ -33,9 +39,10 @@ class ElementLocator(private val images: ImageMatcher, private val ocr: TextReco
                 val frame = s.frame
                 if (frame == null) LocateResult(null, 0f)
                 else pick(
-                    images.find(frame, target.templateId, target.region)
+                    images.find(frame, target)
                         .map { Detection(it.bounds.toScreen(frame, s), it.score, DetectionSource.IMAGE, target.templateName) },
-                    minConfidence, target.occurrence,
+                    // The same symbol on different boxes scores a little differently each time; all of them count.
+                    minConfidence, target.occurrence, margin = if (target.anyBackground) 1f else IMAGE_MARGIN,
                 )
             }
         }
@@ -97,11 +104,11 @@ class ElementLocator(private val images: ImageMatcher, private val ocr: TextReco
     }
 
     /** Keeps the near-best candidates in reading order and returns the requested one. */
-    private fun pick(all: List<Detection>, min: Float, occurrence: Int): LocateResult {
+    private fun pick(all: List<Detection>, min: Float, occurrence: Int, margin: Float = TIE_MARGIN): LocateResult {
         val best = all.maxOfOrNull { it.confidence } ?: 0f
-        val good = all.filter { it.confidence >= min && it.confidence >= best - TIE_MARGIN }
-            .sortedWith(compareBy({ it.bounds.top / ROW_BUCKET }, { it.bounds.left }))
-        return LocateResult(good.getOrNull(occurrence), best)
+        val enough = all.filter { it.confidence >= min }
+        val choices = inReadingOrder(enough.filter { it.confidence >= best - margin }) { it.bounds }
+        return LocateResult(choices.getOrNull(occurrence), best, enough, choices)
     }
 
     /** A parent often repeats its child's label; the smaller element is the one to tap. */
@@ -121,8 +128,22 @@ class ElementLocator(private val images: ImageMatcher, private val ocr: TextReco
     private fun Bounds.toScreen(f: ScreenFrame, s: ScreenSnapshot) =
         scaled(s.width.toFloat() / f.width, s.height.toFloat() / f.height)
 
-    private companion object {
-        const val TIE_MARGIN = 0.05f
-        const val ROW_BUCKET = 24
+    companion object {
+        private const val TIE_MARGIN = 0.05f
+        private const val IMAGE_MARGIN = 0.1f
+
+        /** Left to right, then down, treating items whose centers are at about the same height as one row. */
+        fun <T> inReadingOrder(items: List<T>, bounds: (T) -> Bounds): List<T> {
+            val out = ArrayList<T>()
+            var rest = items.sortedBy { bounds(it).centerY }
+            while (rest.isNotEmpty()) {
+                val first = bounds(rest.first())
+                val limit = first.centerY + maxOf(12, first.height / 2)
+                val row = rest.takeWhile { bounds(it).centerY <= limit }
+                out += row.sortedBy { bounds(it).left }
+                rest = rest.drop(row.size)
+            }
+            return out
+        }
     }
 }

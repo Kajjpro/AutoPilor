@@ -38,6 +38,8 @@ class FakeDevice(val clock: FakeClock) : DeviceController, ScreenReader {
     val system = mutableListOf<SystemAction>()
     val launched = mutableListOf<String>()
 
+    var uncovered = 0
+    override suspend fun uncover() { uncovered++ }
     override suspend fun read() = ScreenSnapshot(clock.now(), pkg, 1080, 1920, nodes(), frame(), locked)
     override suspend fun tap(x: Int, y: Int): Boolean {
         val n = nodes().firstOrNull { it.bounds.contains(x, y) }
@@ -52,7 +54,7 @@ class FakeDevice(val clock: FakeClock) : DeviceController, ScreenReader {
     override suspend fun launchApp(packageName: String): Boolean { launched += packageName; onLaunch(packageName); return true }
 }
 
-class Rig(images: ImageMatcher = ImageMatcher { _, _, _ -> emptyList() }, ocr: TextRecognizer = TextRecognizer { emptyList() }, speed: Float = 1f) {
+class Rig(images: ImageMatcher = ImageMatcher { _, _ -> emptyList() }, ocr: TextRecognizer = TextRecognizer { emptyList() }, speed: Float = 1f) {
     val clock = FakeClock()
     val device = FakeDevice(clock)
     val logs = mutableListOf<LogEvent>()

@@ -8,7 +8,7 @@ import org.junit.Test
 
 class DetectTest {
     private fun snap(nodes: List<UiNode>, frame: ScreenFrame? = null, pkg: String = APP) = ScreenSnapshot(0, pkg, 1080, 1920, nodes, frame)
-    private val none = ElementLocator({ _, _, _ -> emptyList() }, { emptyList() })
+    private val none = ElementLocator({ _, _ -> emptyList() }, { emptyList() })
     private fun ElementLocator.at(s: ScreenSnapshot, t: Selector, min: Float = .85f) = runBlocking { locate(s, t, min) }
 
     @Test fun scores() {
@@ -41,7 +41,7 @@ class DetectTest {
 
     @Test fun `ocr taps the matching word, scaled to the screen, and runs once per frame`() {
         var calls = 0
-        val loc = ElementLocator({ _, _, _ -> emptyList() }, {
+        val loc = ElementLocator({ _, _ -> emptyList() }, {
             calls++
             listOf(TextLine(listOf(TextWord("Cancel", Bounds(50, 400, 150, 430)), TextWord("OK", Bounds(350, 400, 400, 430))), .95f))
         })

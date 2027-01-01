@@ -33,6 +33,10 @@ AUTOPILOT_KEY_PASSWORD=...
 3. Press Start with **Practice run** selected. It plays a built-in practice screen: starts a level, waits for loading, dismisses a pop-up, collects three coins, and checks the result.
 4. To automate an app: Workflows > New workflow > choose the app > Add step > **Pick on screen**. Open the right screen, press Capture, and touch the element.
 
+For something drawn in a game, choose **Image** and drag a box around it (two fingers zoom in). Everything it finds on that screen is numbered straight away. Choose **Same symbol, any box** when the symbol is the same but the shape or color behind it differs.
+
+Run settings has **Wait before every step** for a fixed delay between all steps.
+
 Stop a run with Volume down, the floating Stop button, the notification, or Stop in the app.
 
 ## How it works
@@ -41,8 +45,9 @@ Each step is observe, act, verify, continue.
 
 | Concern | What happens |
 |---|---|
-| Finding things | Accessibility tree first, then OCR, then OpenCV template matching with color and outline checks |
-| Moving elements | Must be in the same place twice in a row before a tap |
+| Finding things | Accessibility tree first, then OCR. Pictures are matched whole with OpenCV, or by the outline and colors of just their symbol |
+| Moving elements | Must be in the same place twice in a row before a tap. With many matches, it stays with the one it saw first |
+| Own controls | The floating strip moves aside when something is not found, in case it is covering it |
 | Duplicate taps | Minimum interval per spot. Before a retry, AutoPilot first checks whether the earlier tap worked late |
 | Low confidence | If the best match falls just short of the threshold, the run stops instead of guessing |
 | Pop-ups | Interruption rules are checked before every action |

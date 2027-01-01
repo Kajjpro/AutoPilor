@@ -5,11 +5,13 @@ import com.autopilot.app.data.TemplateStore
 import com.autopilot.core.detect.ImageMatch
 import com.autopilot.core.detect.ImageMatcher
 import com.autopilot.core.detect.ScreenFrame
+import com.autopilot.core.detect.SymbolMatcher
+import com.autopilot.core.detect.SymbolTemplate
 import com.autopilot.core.detect.TextLine
 import com.autopilot.core.detect.TextRecognizer
 import com.autopilot.core.detect.TextWord
 import com.autopilot.core.model.Bounds
-import com.autopilot.core.model.RelRect
+import com.autopilot.core.model.Selector
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -40,32 +42,42 @@ object OpenCv {
     }
 }
 
-class OpenCvImageMatcher(private val templates: TemplateStore) : ImageMatcher {
-    private class Loaded(val mat: Mat, val frameWidth: Int)
+/** Finds saved pictures: as a whole with OpenCV, or just the symbol in them with [SymbolMatcher]. */
+class SavedImageMatcher(private val templates: TemplateStore) : ImageMatcher {
+    private class Loaded(val bitmap: Bitmap, val frameShortSide: Int, marks: ByteArray?) {
+        val mat: Mat by lazy { OpenCv.rgb(bitmap) }
+        val symbol by lazy { SymbolTemplate(bitmap.toPicture(), marks) }
+    }
 
     private val cache = HashMap<String, Loaded>()
     private var frameId = -1L
     private var frameMat: Mat? = null
 
-    override suspend fun find(frame: ScreenFrame, templateId: String, region: RelRect?): List<ImageMatch> {
-        if (frame !is BitmapFrame || !OpenCv.ready) return emptyList()
+    override suspend fun find(frame: ScreenFrame, target: Selector.Image): List<ImageMatch> {
+        if (frame !is BitmapFrame) return emptyList()
         return withContext(Dispatchers.Default) {
-            val template = cache[templateId] ?: load(templateId)?.also { cache[templateId] = it } ?: return@withContext emptyList()
-            val scene = frameMat?.takeIf { frameId == frame.id } ?: OpenCv.rgb(frame.bitmap).also {
-                frameMat?.release()
-                frameMat = it
-                frameId = frame.id
-            }
+            val template = cache[target.templateId] ?: load(target.templateId)?.also { cache[target.templateId] = it } ?: return@withContext emptyList()
             // Compare short sides so a rotated screen still gets the right scale.
-            val scale = minOf(frame.width, frame.height).toDouble() / template.frameWidth
-            TemplateMatcher.match(scene, template.mat, scale, region?.toPixels(frame.width, frame.height))
+            val scale = minOf(frame.width, frame.height).toDouble() / template.frameShortSide
+            val region = target.region?.toPixels(frame.width, frame.height)
+            when {
+                target.anyBackground -> SymbolMatcher.find(frame.scene, template.symbol, scale.toFloat(), region)
+                OpenCv.ready -> TemplateMatcher.match(mat(frame), template.mat, scale, region)
+                else -> emptyList()
+            }
         }
+    }
+
+    private fun mat(frame: BitmapFrame) = frameMat?.takeIf { frameId == frame.id } ?: OpenCv.rgb(frame.bitmap).also {
+        frameMat?.release()
+        frameMat = it
+        frameId = frame.id
     }
 
     private fun load(id: String): Loaded? {
         val info = templates.get(id) ?: return null
         val bitmap = templates.bitmap(id) ?: return null
-        return Loaded(OpenCv.rgb(bitmap), info.frameShortSide)
+        return Loaded(bitmap, info.frameShortSide, templates.marks(id)?.takeIf { it.size == bitmap.width * bitmap.height })
     }
 }
 

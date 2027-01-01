@@ -98,8 +98,12 @@ class TemplateStore(context: Context) {
 
     fun bitmap(id: String): Bitmap? = if (valid(id)) BitmapFactory.decodeFile(png(id).path) else null
 
-    fun add(name: String, bitmap: Bitmap, frameShortSide: Int): TemplateInfo {
+    /** Which pixels of the picture are its symbol, one byte each, or null if that was not worked out when it was saved. */
+    fun marks(id: String): ByteArray? = if (valid(id)) marksFile(id).takeIf { it.exists() }?.let { f -> runCatching { f.readBytes() }.getOrNull() } else null
+
+    fun add(name: String, bitmap: Bitmap, frameShortSide: Int, marks: ByteArray? = null): TemplateInfo {
         val info = TemplateInfo(newId(), name, frameShortSide, System.currentTimeMillis())
+        if (marks != null) marksFile(info.id).writeBytes(marks)
         png(info.id).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         meta(info.id).writeAtomically(lineJson.encodeToString(info))
         return info
@@ -116,6 +120,7 @@ class TemplateStore(context: Context) {
     private fun valid(id: String) = id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '-' }
     private fun png(id: String) = File(dir, "$id.png")
     private fun meta(id: String) = File(dir, "$id.json")
+    private fun marksFile(id: String) = File(dir, "$id.marks")
 }
 
 @Serializable

@@ -13,6 +13,7 @@ import com.autopilot.core.model.SystemAction
 import com.autopilot.core.model.Selector
 import com.autopilot.core.model.Workflow
 import com.autopilot.core.model.describe
+import com.autopilot.core.model.requiresCapture
 import com.autopilot.core.model.title
 import com.autopilot.core.model.walk
 import kotlinx.coroutines.CancellationException
@@ -112,6 +113,10 @@ class AutomationEngine(
         private var beforeLastAction: ScreenSnapshot? = null
         private var recoveries = 0
         private var warnedNoFrame = false
+        /** Found by looking at the picture, so anything drawn on top hides it. */
+        private val Selector.isSeen get() = this is Selector.Image || this is Selector.Text && useOcr
+        private val needsPicture = w.requiresCapture()
+        private var blindSince: Long? = null
 
         suspend fun execute() {
             log(LogLevel.INFO, "Started “${w.name}”")
@@ -143,6 +148,7 @@ class AutomationEngine(
         private suspend fun runStep(step: Step) {
             enter(step)
             val p = step.policy
+            pace(w.stepDelayMs)
             when (val a = step.action) {
                 is Action.If -> {
                     pace(p.delayBeforeMs)
@@ -154,7 +160,7 @@ class AutomationEngine(
                     pace(p.delayBeforeMs)
                     for (i in 1..a.times) {
                         val until = a.until
-                        if (until != null && holds(until, observe(), beforeLastAction)) {
+                        if (until != null && awaitCondition(until, beforeLastAction, timeoutMs = 0)) {
                             log(LogLevel.INFO, "Loop ended: ${until.describe()}", step.id)
                             break
                         }
@@ -304,6 +310,7 @@ class AutomationEngine(
             val deadline = clock.now() + timeoutMs
             val min = target.minConfidence ?: w.minConfidence
             var previous: Detection? = null
+            var misses = 0
             lastMissBest = 0f
             while (true) {
                 val s = observe()
@@ -311,13 +318,15 @@ class AutomationEngine(
                 val d = r.found
                 if (d != null) {
                     lastMissBest = 0f
-                    val p = previous
-                    if (target is Selector.Point || (p != null && near(p, d, s))) {
-                        _status.update { it.copy(lastDetection = d, screenWidth = s.width, screenHeight = s.height) }
-                        return s to d
+                    // With many similar matches the first choice can change between looks. Stay with the earlier one as long as it is there.
+                    val settled = if (target is Selector.Point) d else previous?.let { p -> r.matches.firstOrNull { near(p, it, s) } }
+                    if (settled != null) {
+                        _status.update { it.copy(lastDetection = settled, screenWidth = s.width, screenHeight = s.height) }
+                        return s to settled
                     }
                 } else {
                     lastMissBest = r.best
+                    if (++misses == 2 && target.isSeen) device.uncover()
                     if (target is Selector.Image && s.frame == null && !warnedNoFrame) {
                         warnedNoFrame = true
                         log(LogLevel.WARNING, "No screen image available; image matching needs screen capture")
@@ -339,16 +348,22 @@ class AutomationEngine(
         }
 
         private fun near(a: Detection, b: Detection, s: ScreenSnapshot): Boolean {
-            val tolerance = maxOf(s.width, s.height) / 100
+            // A tap lands in the middle, so an element may drift by a good part of its own size and still be hit.
+            val tolerance = maxOf(maxOf(s.width, s.height) / 100, minOf(b.bounds.width, b.bounds.height) / 3)
             return abs(a.bounds.centerX - b.bounds.centerX) <= tolerance && abs(a.bounds.centerY - b.bounds.centerY) <= tolerance
         }
 
         private suspend fun awaitCondition(c: Condition, before: ScreenSnapshot?, timeoutMs: Long): Boolean {
             val deadline = clock.now() + timeoutMs
+            val seen = when (c) { is Condition.ElementVisible -> c.target.isSeen; is Condition.ElementGone -> c.target.isSeen; else -> false }
+            var moved = false
             while (true) {
-                if (holds(c, observe(), before)) {
+                val yes = holds(c, observe(), before)
+                if (yes && c !is Condition.ElementGone) return true
+                // Nothing in sight, as wanted or not: it may just be behind our own controls.
+                if (seen && !moved && (yes || c is Condition.ElementVisible && clock.now() < deadline)) { moved = true; device.uncover() }
+                if (yes) {
                     // One missed detection is not proof that something is gone.
-                    if (c !is Condition.ElementGone) return true
                     poll()
                     if (holds(c, observe(), before)) return true
                 }
@@ -403,6 +418,12 @@ class AutomationEngine(
                 val s = reader.read()
                 val pkg = s.packageName
                 if (s.locked) throw Halt("Stopped safely: the screen is locked", safeStop = true)
+                if (needsPicture) {
+                    val since = if (s.frame != null) null else blindSince ?: clock.now()
+                    blindSince = since
+                    if (since != null && clock.now() - since > BLIND_MS)
+                        throw Halt("Stopped safely: AutoPilot cannot see the screen. Either screen capture was turned off, or this app does not allow it", safeStop = true)
+                }
                 if (pkg == config.selfPackage) { waitOut("Paused while AutoPilot is open"); continue }
                 if (pkg in config.waitForPackages && allowedPackages?.contains(pkg) != true) { waitOut("Waiting for the call to end"); continue }
                 if (pkg in config.humanOnlyPackages && allowedPackages?.contains(pkg) != true)
@@ -550,6 +571,7 @@ class AutomationEngine(
         /** The user may have opened the notification shade to press Stop; do not close it under their finger. */
         const val SHADE_GRACE_MS = 6_000L
         const val WAIT_POLL_MS = 500L
+        const val BLIND_MS = 10_000L
         const val PAUSE_POLL_MS = 100L
         const val RECOVERY_SETTLE_MS = 700L
         const val MAX_FAILED_PASSES = 3

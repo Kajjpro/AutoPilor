@@ -60,7 +60,10 @@ sealed interface Selector {
         override val minConfidence: Float? = null,
     ) : Selector
 
-    /** A cropped screenshot, located with OpenCV template matching. */
+    /**
+     * A cropped screenshot. Normally the whole picture has to match; with [anyBackground] only the symbol in it does,
+     * whatever shape or color is behind it.
+     */
     @Serializable
     @SerialName("image")
     data class Image(
@@ -69,6 +72,7 @@ sealed interface Selector {
         val occurrence: Int = 0,
         val region: RelRect? = null,
         override val minConfidence: Float? = null,
+        val anyBackground: Boolean = false,
     ) : Selector
 
     /** A fixed position. No recognition is involved, so there is no confidence to check. */

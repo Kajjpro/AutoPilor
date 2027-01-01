@@ -1,7 +1,7 @@
 package com.autopilot.core.detect
 
 import com.autopilot.core.model.Bounds
-import com.autopilot.core.model.RelRect
+import com.autopilot.core.model.Selector
 import kotlin.math.abs
 
 /** One element from the accessibility tree, in screen pixels. */
@@ -120,9 +120,9 @@ data class Detection(val bounds: Bounds, val confidence: Float, val source: Dete
 
 data class ImageMatch(val bounds: Bounds, val score: Float)
 
-/** Locates a saved template in a frame. Results are in frame pixels, best first. */
+/** Locates a saved picture in a frame. Results are in frame pixels, best first. */
 fun interface ImageMatcher {
-    suspend fun find(frame: ScreenFrame, templateId: String, region: RelRect?): List<ImageMatch>
+    suspend fun find(frame: ScreenFrame, target: Selector.Image): List<ImageMatch>
 }
 
 data class TextWord(val text: String, val bounds: Bounds)

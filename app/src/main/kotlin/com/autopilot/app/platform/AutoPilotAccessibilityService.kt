@@ -183,12 +183,14 @@ class AutoPilotAccessibilityService : AccessibilityService(), DeviceController {
         return runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
 
+    override suspend fun uncover() = overlay.uncover()
+
     fun openAutoPilot() = startActivity(
         Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
     )
 
     companion object {
-        private const val TAP_MS = 60L
+        private const val TAP_MS = 90L
         private const val MAX_NODES = 2500
         private const val MAX_DEPTH = 60
         private val _instance = MutableStateFlow<AutoPilotAccessibilityService?>(null)

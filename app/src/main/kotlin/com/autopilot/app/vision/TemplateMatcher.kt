@@ -25,7 +25,7 @@ import kotlin.math.sqrt
 object TemplateMatcher {
     private val SCALES = doubleArrayOf(1.0, 0.95, 1.05, 0.9, 1.1)
     private const val GOOD_ENOUGH = 0.92f
-    private const val MAX_MATCHES = 12
+    private const val MAX_MATCHES = 40
     private const val MIN_SIDE = 8
     private const val HALF_SIZE_FROM = 48
     private const val EDGE_OK = 0.6

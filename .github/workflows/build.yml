@@ -23,10 +23,16 @@ jobs:
           cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk out/AutoPilot.apk
           cp app/build/outputs/apk/debug/app-universal-debug.apk out/AutoPilot-any-phone.apk
           ls -l out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: apk
-          path: out/
+      - name: Check that it installs over earlier builds
+        run: |
+          signer=$("$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs out/AutoPilot.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          echo "Signed by $signer"
+          test "$signer" = 7b98167f9b27f89bbd136bf01b2b539a9dc83288d4a4ea077ec067bc9f38b754
+      # Not zipped, so a phone can download and open them directly.
+      - uses: actions/upload-artifact@v7
+        with: { path: out/AutoPilot.apk, archive: false }
+      - uses: actions/upload-artifact@v7
+        with: { path: out/AutoPilot-any-phone.apk, archive: false }
   device-test:
     runs-on: ubuntu-latest
     steps:
@@ -51,7 +57,11 @@ jobs:
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             ./gradlew :app:connectedDebugAndroidTest || touch failed
             adb pull /sdcard/autopilot-shots screenshots || true
+            adb logcat -d -s System.out | grep BOXES || true
             test ! -f failed
+      - name: Show small copies of the screenshots in this log
+        if: always()
+        run: pip3 install -q --break-system-packages pillow && python3 .github/shots.py screenshots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

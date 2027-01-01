@@ -77,7 +77,10 @@ fun SelectorFields(value: Selector, onChange: (Selector) -> Unit, onPick: () -> 
             }
             is Selector.Image -> {
                 TemplatePreview(value)
-                if (value.templateId.isNotBlank()) Occurrence(value.occurrence) { onChange(value.copy(occurrence = it)) }
+                if (value.templateId.isNotBlank()) {
+                    SwitchRow("Same symbol on any box", "Looks only at the symbol. The shape and color of the box behind it can differ.", value.anyBackground) { onChange(value.copy(anyBackground = it)) }
+                    Occurrence(value.occurrence) { onChange(value.copy(occurrence = it)) }
+                }
             }
             is Selector.ViewId -> {
                 DraftField(value.id, { onChange(value.copy(id = it.trim())) }, "View id", supporting = "For example com.example:id/submit, or just submit")

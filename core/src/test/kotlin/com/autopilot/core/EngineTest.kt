@@ -58,7 +58,7 @@ class EngineTest {
     }
 
     @Test fun `low confidence stops safely without tapping`() = runBlocking {
-        val r = Rig(images = { _, _, _ -> listOf(ImageMatch(Bounds(10, 10, 50, 50), 0.78f)) })
+        val r = Rig(images = { _, _ -> listOf(ImageMatch(Bounds(10, 10, 50, 50), 0.78f)) })
         r.device.frame = { FakeFrame(1) }
         val out = r.engine.run(flow(Step(action = Action.Tap(Selector.Image("t", "coin")), policy = StepPolicy(onFailure = FailureMode.SKIP))))
         assertEquals(RunState.STOPPED, out.state)
@@ -67,7 +67,7 @@ class EngineTest {
     }
 
     @Test fun `clearly absent image is an ordinary failure`() = runBlocking {
-        val r = Rig(images = { _, _, _ -> listOf(ImageMatch(Bounds(10, 10, 50, 50), 0.40f)) })
+        val r = Rig(images = { _, _ -> listOf(ImageMatch(Bounds(10, 10, 50, 50), 0.40f)) })
         r.device.frame = { FakeFrame(1) }
         val out = r.engine.run(flow(Step(action = Action.Tap(Selector.Image("t", "coin")), policy = StepPolicy(retries = 0, onFailure = FailureMode.SKIP))))
         assertEquals(RunState.COMPLETED, out.state)
@@ -75,7 +75,7 @@ class EngineTest {
     }
 
     @Test fun `image matches are mapped from frame to screen pixels`() = runBlocking {
-        val r = Rig(images = { _, _, _ -> listOf(ImageMatch(Bounds(100, 200, 140, 240), 0.97f)) })
+        val r = Rig(images = { _, _ -> listOf(ImageMatch(Bounds(100, 200, 140, 240), 0.97f)) })
         r.device.frame = { FakeFrame(1) }
         r.engine.run(flow(Step(action = Action.Tap(Selector.Image("t")))))
         assertEquals(listOf(240 to 440), r.device.tapPoints)
@@ -104,6 +104,59 @@ class EngineTest {
         val out = r.engine.run(flow(tap("Go"), target = APP).copy(interruptions = listOf(rule)))
         assertEquals(out.detail, RunState.COMPLETED, out.state)
         assertEquals(listOf<String?>("Wait", "Go"), r.device.taps)
+    }
+
+    @Test fun `taps even when the scores of many matches keep changing`() = runBlocking {
+        // Sixteen similar boxes. Animation keeps the first one dipping below the threshold at every second look.
+        var look = 0
+        val r = Rig(images = { _, _ ->
+            look++
+            List(16) { i -> ImageMatch(Bounds(20 + i % 4 * 130, 200 + i / 4 * 130, 90 + i % 4 * 130, 270 + i / 4 * 130), if (i == 0 && look % 2 == 0) 0.80f else 0.90f) }
+        })
+        r.device.frame = { FakeFrame(r.clock.time) }
+        val out = r.engine.run(flow(Step(action = Action.Tap(Selector.Image("box", anyBackground = true)), policy = StepPolicy(timeoutMs = 3000, retries = 0))))
+        assertEquals(out.detail, RunState.COMPLETED, out.state)
+        assertEquals(1, r.device.taps.size)
+    }
+
+    @Test fun `looks under its own controls before giving up or calling something gone`() = runBlocking {
+        // The last box is hidden by AutoPilot's floating strip until that moves.
+        lateinit var r: Rig
+        r = Rig(images = { _, _ -> if (r.device.uncovered == 1 && r.device.taps.isEmpty()) listOf(ImageMatch(Bounds(10, 400, 70, 460), 0.95f)) else emptyList() })
+        r.device.frame = { FakeFrame(r.clock.time) }
+        val box = Selector.Image("box", anyBackground = true)
+        r.engine.run(flow(Step(action = Action.Loop(5, Condition.ElementGone(box), listOf(Step(action = Action.Tap(box)))))))
+        assertEquals(1, r.device.taps.size)
+    }
+
+    @Test fun `stops with a clear reason when screen capture is off`() = runBlocking {
+        val r = Rig()
+        r.device.nodes = { listOf(node("Go", 10, 10)) }
+        val out = r.engine.run(flow(Step(action = Action.Tap(Selector.Image("box")), policy = StepPolicy(onFailure = FailureMode.SKIP))).copy(repeatCount = 0))
+        assertEquals(RunState.STOPPED, out.state)
+        assertTrue(out.detail, "screen capture" in out.detail)
+        assertTrue(r.clock.time < 30_000)
+    }
+
+    @Test fun `delay between steps applies to every step`() = runBlocking {
+        val r = Rig()
+        val times = mutableListOf<Long>()
+        r.device.nodes = { listOf(node("A", 10, 10), node("B", 10, 300), node("C", 10, 600)) }
+        r.device.onTap = { times += r.clock.time }
+        r.engine.run(flow(tap("A"), tap("B"), tap("C")).copy(stepDelayMs = 1000))
+        assertEquals(3, times.size)
+        assertTrue(times.toString(), times.first() >= 1000 && times.zipWithNext().all { (a, b) -> b - a in 1000..2200 })
+    }
+
+    @Test fun `loop until gone is not ended by a single missed look`() = runBlocking {
+        var left = 5
+        var looks = 0
+        val r = Rig(images = { _, _ -> looks++; if (looks % 4 == 0) emptyList() else List(left) { ImageMatch(Bounds(10 + it * 90, 100, 70 + it * 90, 160), 0.95f) } })
+        r.device.frame = { FakeFrame(r.clock.time) }
+        r.device.onTap = { left-- }
+        val box = Selector.Image("box", anyBackground = true)
+        r.engine.run(flow(Step(action = Action.Loop(20, Condition.ElementGone(box), listOf(Step(action = Action.Tap(box)))))))
+        assertEquals(0, left)
     }
 
     @Test fun `interruption that never goes away ends the run`() = runBlocking {
@@ -260,7 +313,7 @@ class EngineTest {
 
     @Test fun `gone needs two misses and is not fooled by a near match`() = runBlocking {
         var score = 0.95f
-        val r = Rig(images = { _, _, _ -> listOf(ImageMatch(Bounds(0, 0, 9, 9), score)) })
+        val r = Rig(images = { _, _ -> listOf(ImageMatch(Bounds(0, 0, 9, 9), score)) })
         r.device.frame = { FakeFrame(1) }
         val step = Step(action = Action.WaitFor(Condition.ElementGone(Selector.Image("spinner"))), policy = StepPolicy(timeoutMs = 1000, retries = 0))
         score = 0.80f

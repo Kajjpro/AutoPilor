@@ -12,7 +12,7 @@ import com.autopilot.app.platform.ScreenCapture
 import com.autopilot.app.platform.displaySize
 import com.autopilot.app.vision.BitmapFrame
 import com.autopilot.app.vision.MlKitTextRecognizer
-import com.autopilot.app.vision.OpenCvImageMatcher
+import com.autopilot.app.vision.SavedImageMatcher
 import com.autopilot.core.detect.ElementLocator
 import com.autopilot.core.detect.ScreenSnapshot
 import com.autopilot.core.engine.AutomationEngine
@@ -62,7 +62,7 @@ class RunController(
     private val engine = AutomationEngine(
         device = ServiceDevice(),
         reader = ::readScreen,
-        locator = ElementLocator(OpenCvImageMatcher(templates), MlKitTextRecognizer()),
+        locator = ElementLocator(SavedImageMatcher(templates), MlKitTextRecognizer()),
         clock = object : EngineClock {
             // Wall time for display would jump if the clock is adjusted mid-run; intervals must not.
             private val offset = System.currentTimeMillis() - SystemClock.elapsedRealtime()
@@ -179,6 +179,7 @@ class RunController(
         override suspend fun typeText(text: String, at: Bounds?) = s.typeText(text, at)
         override suspend fun system(action: SystemAction) = s.system(action)
         override suspend fun launchApp(packageName: String) = s.launchApp(packageName)
+        override suspend fun uncover() = s.uncover()
     }
 
     private companion object {

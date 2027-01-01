@@ -14,6 +14,8 @@ interface DeviceController {
     suspend fun typeText(text: String, at: Bounds?): Boolean
     suspend fun system(action: SystemAction): Boolean
     suspend fun launchApp(packageName: String): Boolean
+    /** Moves AutoPilot's own floating controls, which may be covering what a workflow is looking for. */
+    suspend fun uncover() {}
 }
 
 fun interface ScreenReader {

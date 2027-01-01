@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autopilot.app.autoPilot
+import com.autopilot.app.platform.AutoPilotAccessibilityService
 import com.autopilot.core.engine.isActive
 import com.autopilot.core.model.Action
 import com.autopilot.core.model.Condition
@@ -114,11 +115,16 @@ fun EditorScreen(workflowId: String, onBack: () -> Unit, onStart: (Workflow) -> 
     if (w == null) { LaunchedEffect(Unit) { onBack() }; return }
     // Every change is saved at once; there is no unsaved state to lose.
     fun edit(f: (Workflow) -> Workflow) = app.workflows.edit(w.id, f)
+    fun beginPicking() {
+        if (!app.picker.begin(w.targetPackage)) explainAccess = true
+        else if (w.targetPackage == null) activity?.moveTaskToBack(true)
+    }
+    // Without a picture of the screen there is little to pick from, so ask for it now. Saying no still allows picking by text.
+    val askCapture = rememberCaptureRequest { beginPicking() }
     fun pick(p: String) {
         if (app.runner.status.value.state.isActive) return say("Stop the running workflow first")
         purpose = p
-        if (!app.picker.begin(w.targetPackage)) explainAccess = true
-        else if (w.targetPackage == null) activity?.moveTaskToBack(true)
+        if (AutoPilotAccessibilityService.instance.value == null || app.capture.active.value) beginPicking() else askCapture()
     }
     if (explainAccess) AccessibilityDialog { explainAccess = false }
 
@@ -128,7 +134,7 @@ fun EditorScreen(workflowId: String, onBack: () -> Unit, onStart: (Workflow) -> 
         fun done() { purpose = null; app.picker.clear() }
         BackHandler { done() }
         PickerScreen(
-            shot, swipe = why.startsWith("SWIPE"), onCancel = ::done,
+            shot, w.minConfidence, swipe = why.startsWith("SWIPE"), onCancel = ::done,
             onSelect = { s -> edit { it.withPicked(why, s) }; done() },
             onSwipe = { a, b -> edit { it.withSwipe(why.substringAfter(':'), a, b) }; done() },
         )
@@ -276,6 +282,7 @@ private fun RunSettings(w: Workflow, edit: ((Workflow) -> Workflow) -> Unit, ope
         AnimatedVisibility(open) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DraftField(w.description, { v -> edit { it.copy(description = v) } }, "Description (optional)", singleLine = false)
+                NumberField(w.stepDelayMs, { v -> edit { it.copy(stepDelayMs = v) } }, "Wait before every step, ms", 0L..600_000L, Modifier.fillMaxWidth(), "1000 is one second")
                 NumberField(w.repeatCount.toLong(), { v -> edit { it.copy(repeatCount = v.toInt()) } }, "Number of passes", 0L..100_000L, Modifier.fillMaxWidth(), "0 repeats until you stop it")
                 NumberField(w.delayBetweenRunsMs, { v -> edit { it.copy(delayBetweenRunsMs = v) } }, "Wait between passes, ms", 0L..3_600_000L, Modifier.fillMaxWidth())
                 NumberField(w.maxRuntimeMinutes.toLong(), { v -> edit { it.copy(maxRuntimeMinutes = v.toInt()) } }, "Time limit, minutes", 1L..1_440L, Modifier.fillMaxWidth())

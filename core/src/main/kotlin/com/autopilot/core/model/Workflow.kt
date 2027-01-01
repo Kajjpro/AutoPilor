@@ -121,6 +121,8 @@ data class Workflow(
     /** 0 repeats until stopped. */
     val repeatCount: Int = 1,
     val delayBetweenRunsMs: Long = 1_000,
+    /** Extra wait before every step, on top of each step's own. */
+    val stepDelayMs: Long = 0,
     val minConfidence: Float = 0.85f,
     val stopOnLowConfidence: Boolean = true,
     val interruptions: List<InterruptionRule> = emptyList(),

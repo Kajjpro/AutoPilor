@@ -106,13 +106,22 @@ class ControlOverlay(private val service: AccessibilityService) {
         val b = area ?: return
         val margin = dp(8)
         if (x < b.left - margin || x > b.right + margin || y < b.top - margin || y > b.bottom + margin) return
+        move(up = y > displaySize(service).y / 2)
+    }
+
+    /** Swaps between its two resting places, so that nothing stays hidden behind it. */
+    suspend fun uncover() {
+        if (area != null) move(up = params.y > displaySize(service).y / 2)
+    }
+
+    private suspend fun move(up: Boolean) {
         withContext(Dispatchers.Main.immediate) {
             val v = view ?: return@withContext
-            params.y = if (y > displaySize(service).y / 2) dp(96) else (displaySize(service).y * 0.72f).toInt()
+            params.y = if (up) dp(96) else (displaySize(service).y * 0.72f).toInt()
             wm.updateViewLayout(v, params)
             remember()
         }
-        delay(150) // Let the window manager apply the move before the gesture is sent.
+        delay(150) // Let the window manager apply the move before anything else happens.
     }
 
     /** The window ignores system bar insets, so its layout position is also its position on the display. */

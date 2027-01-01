@@ -72,7 +72,7 @@ class PracticeWorkflowTest {
         val game = Game()
         val engine = AutomationEngine(
             game, { ScreenSnapshot(time, PRACTICE_PACKAGE, 1080, 1920, game.nodes()) },
-            ElementLocator({ _, _, _ -> emptyList() }, { emptyList() }),
+            ElementLocator({ _, _ -> emptyList() }, { emptyList() }),
             object : EngineClock {
                 override fun now() = time
                 override suspend fun sleep(ms: Long) { time += ms.coerceAtLeast(1) }
