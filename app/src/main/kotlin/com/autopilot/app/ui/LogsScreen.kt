@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.autopilot.app.autoPilot
 import com.autopilot.app.data.RunRecord
 import com.autopilot.core.engine.LogEvent
+import com.autopilot.core.engine.RunState
 import com.autopilot.core.engine.isActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -60,11 +61,11 @@ fun LogsScreen(onOpen: (String) -> Unit) {
                     Box(Modifier.padding(end = 12.dp).size(10.dp).background(r.state.color(), CircleShape))
                     Column(Modifier.weight(1f)) {
                         Text(r.workflowName, style = MaterialTheme.typography.titleMedium)
-                        Hint("${r.state.label()}, ${r.completedActions} actions" + (r.endedAt?.let { ", ${duration(it - r.startedAt)}" } ?: ""))
+                        Hint("${r.state.label()}, ${actions(r.completedActions)}" + (r.endedAt?.let { ", ${duration(it - r.startedAt)}" } ?: ""))
                     }
                     Text(DateUtils.getRelativeTimeSpanString(r.startedAt).toString(), style = MaterialTheme.typography.labelMedium, color = Cockpit.InkDim)
                 }
-                if (r.detail.isNotBlank()) Hint(r.detail, Modifier.padding(top = 6.dp))
+                if (r.detail.isNotBlank() && r.state != RunState.COMPLETED) Hint(r.detail, Modifier.padding(top = 6.dp))
             }
         }
     }
@@ -104,7 +105,7 @@ fun LogDetailScreen(id: String, onBack: () -> Unit) {
 
 private fun asText(run: RunRecord, events: List<LogEvent>): String = buildString {
     appendLine("${run.workflowName}: ${run.state.label()}. ${run.detail}")
-    appendLine("${run.completedActions} actions, ${run.retries} retries, ${run.recoveries} recoveries")
+    appendLine("${actions(run.completedActions)}, ${run.retries} retries, ${run.recoveries} recoveries")
     // Share targets reject very large text, so send the end of the log, where the outcome is.
     events.takeLast(1500).forEach { appendLine("${clock(it.timeMs)}  ${it.level}  ${it.message}") }
 }

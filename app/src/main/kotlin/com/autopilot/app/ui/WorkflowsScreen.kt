@@ -123,7 +123,8 @@ fun WorkflowsScreen(onEdit: (String) -> Unit, onStart: (Workflow) -> Unit, say: 
         }
         ExtendedFloatingActionButton(
             onClick = { Workflow(name = "New workflow").let { app.workflows.save(it); onEdit(it.id) } },
-            icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("New workflow") },
+            // The button hides its own label from screen readers and relies on the icon's description.
+            icon = { Icon(Icons.Rounded.Add, "New workflow") }, text = { Text("New workflow") },
             containerColor = Cockpit.Amber, contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )

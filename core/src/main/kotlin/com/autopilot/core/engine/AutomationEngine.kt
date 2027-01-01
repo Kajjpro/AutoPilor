@@ -132,7 +132,8 @@ class AutomationEngine(
                 if (w.repeatCount == 0 || pass < w.repeatCount) pace(w.delayBetweenRunsMs)
             }
             if (failedPasses > 0) throw Halt("The last pass did not finish")
-            throw Halt("Finished: ${_status.value.completedActions} actions completed", success = true)
+            val n = _status.value.completedActions
+            throw Halt(if (n == 1) "1 action completed" else "$n actions completed", success = true)
         }
 
         private suspend fun runSteps(steps: List<Step>) {

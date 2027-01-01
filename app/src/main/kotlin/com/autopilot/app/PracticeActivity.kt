@@ -1,7 +1,9 @@
 package com.autopilot.app
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
@@ -27,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.autopilot.app.ui.AutoPilotTheme
 import com.autopilot.app.ui.Hint
@@ -38,7 +41,8 @@ class PracticeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The app is always dark, so the system bar icons must be light even when the phone uses a light theme.
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         setContent {
             AutoPilotTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -84,7 +88,7 @@ private fun PracticeGame() {
                 when (s) {
                     Stage.START -> {
                         Text("Practice screen", style = MaterialTheme.typography.headlineMedium)
-                        Hint("Run the “Practice run” workflow to watch AutoPilot play this.")
+                        Hint("Run the “Practice run” workflow to watch AutoPilot play this.", textAlign = TextAlign.Center)
                         Button(onClick = { stage = Stage.LOADING }) { Text("Start level") }
                     }
                     Stage.LOADING -> { CircularProgressIndicator(); Text("Loading level") }

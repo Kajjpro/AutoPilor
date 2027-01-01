@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.autopilot.app.platform.PRACTICE_PACKAGE
@@ -72,8 +73,8 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, style = MaterialTheme.typography.titleMedium)
 
 @Composable
-fun Hint(text: String, modifier: Modifier = Modifier, color: Color = Cockpit.InkDim) =
-    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = color)
+fun Hint(text: String, modifier: Modifier = Modifier, color: Color = Cockpit.InkDim, textAlign: TextAlign? = null) =
+    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = color, textAlign = textAlign)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -210,6 +211,8 @@ fun LogLine(e: LogEvent, modifier: Modifier = Modifier) {
         Text(e.message, style = LogText, color = e.level.color())
     }
 }
+
+fun actions(n: Int) = if (n == 1) "1 action" else "$n actions"
 
 fun clock(ms: Long): String = DateFormat.format("HH:mm:ss", Date(ms)).toString()
 
