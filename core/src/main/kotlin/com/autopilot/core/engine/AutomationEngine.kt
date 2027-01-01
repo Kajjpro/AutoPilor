@@ -486,6 +486,9 @@ class AutomationEngine(
                 if (s.packageName in config.humanOnlyPackages && s.packageName != pkg)
                     throw Halt("Stopped safely: a system dialog needs your decision", safeStop = true)
                 if (s.packageName == pkg) { homePackage = pkg; return }
+                // A pop-up over the home screen can keep the app from coming forward.
+                val rule = w.interruptions.firstOrNull { it.enabled && holds(it.trigger, s, null) }
+                if (rule != null) { respond(rule, s); device.launchApp(pkg); continue }
                 if (clock.now() >= deadline) throw Halt("$label did not open in time")
                 clock.sleep(config.pollMs)
             }

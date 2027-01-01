@@ -93,6 +93,19 @@ class EngineTest {
         assertEquals(1, out.recoveries)
     }
 
+    @Test fun `pop-up that blocks opening the app is dismissed`() = runBlocking {
+        val r = Rig()
+        var popup = true
+        r.device.pkg = "android"
+        r.device.onLaunch = { if (!popup) r.device.pkg = it }
+        r.device.nodes = { if (popup) listOf(node("Launcher isn't responding", 100, 800), node("Wait", 100, 1000)) else listOf(node("Go", 10, 10)) }
+        r.device.onTap = { if (it?.text == "Wait") popup = false }
+        val rule = InterruptionRule(name = "Not responding", trigger = visible("isn't responding"), response = Response.TapElement(Selector.Text("Wait")))
+        val out = r.engine.run(flow(tap("Go"), target = APP).copy(interruptions = listOf(rule)))
+        assertEquals(out.detail, RunState.COMPLETED, out.state)
+        assertEquals(listOf<String?>("Wait", "Go"), r.device.taps)
+    }
+
     @Test fun `interruption that never goes away ends the run`() = runBlocking {
         val r = Rig()
         r.device.nodes = { listOf(node("Ad", 100, 800)) }

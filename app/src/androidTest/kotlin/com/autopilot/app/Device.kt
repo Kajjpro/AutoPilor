@@ -27,6 +27,8 @@ class Device(private val instrumentation: Instrumentation) {
     }
 
     suspend fun connect(): AutoPilotAccessibilityService {
+        // Slow emulators report their own home screen as "not responding" and cover the app with that dialog.
+        shell("settings put global hide_error_dialogs 1")
         shell("pm grant com.autopilot.app android.permission.POST_NOTIFICATIONS")
         shell("settings put secure enabled_accessibility_services com.autopilot.app/com.autopilot.app.platform.AutoPilotAccessibilityService")
         shell("settings put secure accessibility_enabled 1")
@@ -38,13 +40,17 @@ class Device(private val instrumentation: Instrumentation) {
         instrumentation.waitForIdleSync()
     }
 
-    suspend fun waitFor(text: String): UiNode = withTimeout(20_000) {
-        var hit: UiNode? = null
-        while (hit == null) {
-            hit = AutoPilotAccessibilityService.instance.value?.readWindow()?.nodes?.firstOrNull { it.label == text }
-            if (hit == null) delay(200)
+    suspend fun waitFor(text: String): UiNode {
+        val deadline = System.currentTimeMillis() + 20_000
+        while (true) {
+            val window = AutoPilotAccessibilityService.instance.value?.readWindow()
+            window?.nodes?.firstOrNull { it.label == text }?.let { return it }
+            if (System.currentTimeMillis() > deadline) {
+                screenshot("fail-${text.filter(Char::isLetterOrDigit)}")
+                error("No “$text” in ${window?.packageName}: ${window?.nodes?.mapNotNull { it.label }}")
+            }
+            delay(200)
         }
-        hit
     }
 
     suspend fun touch(text: String) {
