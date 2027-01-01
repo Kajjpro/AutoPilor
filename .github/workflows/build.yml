@@ -60,21 +60,3 @@ jobs:
             screenshots/
             app/build/reports/androidTests/
           if-no-files-found: ignore
-  # Collects the files into a draft only the owner can see; it is published by hand after a look at the pictures.
-  draft:
-    needs: [apk, device-test]
-    if: ${{ always() && needs.apk.result == 'success' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          find . -type f | head -40
-          tar czf device-test.tgz device-test || true
-          tag="build-${{ github.run_number }}"
-          gh release create "$tag" --draft --target "${{ github.sha }}" --title "AutoPilot 1.0.0" --notes "Android 8 or newer." apk/*.apk
-          [ -f device-test.tgz ] && gh release upload "$tag" device-test.tgz
